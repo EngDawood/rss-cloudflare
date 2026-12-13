@@ -44,6 +44,23 @@ export async function embedItems(env: Env, feedId: string, items: FeedItem[]): P
 }
 
 /**
+ * Delete the embeddings of pruned items (ids as stored in D1, without the
+ * `item:` Vectorize prefix this module owns). Best-effort: no-op without the
+ * binding, and failures are logged, never thrown — stale vectors only waste
+ * semantic-search matches, they must not fail the caller's sweep.
+ */
+export async function deleteItemEmbeddings(env: Env, itemIds: string[]): Promise<void> {
+	if (!env.VECTORIZE || itemIds.length === 0) return;
+	try {
+		for (let i = 0; i < itemIds.length; i += 500) {
+			await env.VECTORIZE.deleteByIds(itemIds.slice(i, i + 500).map((id) => `item:${id}`));
+		}
+	} catch (err) {
+		console.error('[Embed] deleteByIds failed:', err);
+	}
+}
+
+/**
  * Embed a single note and upsert to the 'notes' namespace in Vectorize.
  */
 export async function embedNote(env: Env, noteId: string, content: string): Promise<void> {
