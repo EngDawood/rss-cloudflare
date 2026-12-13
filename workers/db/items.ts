@@ -2,13 +2,23 @@ import type { FeedItem } from '../types/feed';
 import { parseJsonSafe } from './base';
 import type { DbItem, DbItemCompact } from './base';
 import { getMcpSubscribedFeedIds } from './feeds';
+import { ITEM_RETENTION_DAYS } from '../constants';
 
 // ── Item CRUD ─────────────────────────────────────────────────────────────────
 
-/** Insert new items; skip existing ones (INSERT OR IGNORE). Returns count inserted. */
+/**
+ * Insert new items; skip existing ones (INSERT OR IGNORE). Returns count inserted.
+ * Items published longer than the retention window ago are refused outright:
+ * without this, a slow feed still returning a pruned post would re-insert it
+ * with a fresh fetched_at and keep it alive forever, one week at a time.
+ * Items with no publication timestamp (0) are kept; the sweep prunes them by
+ * fetched_at like everything else.
+ */
 export async function upsertItems(db: D1Database, feedId: string, items: FeedItem[]): Promise<number> {
-	if (items.length === 0) return 0;
 	const now = Math.floor(Date.now() / 1000);
+	const oldestKept = now - ITEM_RETENTION_DAYS * 86400;
+	items = items.filter(item => !item.timestamp || item.timestamp >= oldestKept);
+	if (items.length === 0) return 0;
 	let inserted = 0;
 	// Batch in groups of 20 to stay within D1 batch limits
 	for (let i = 0; i < items.length; i += 20) {

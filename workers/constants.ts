@@ -39,6 +39,12 @@ export const FEED_CACHE_TTL = 900;
 
 // Defaults
 export const RSS_ITEMS_LIMIT = 12;
+// Stored posts are kept for one week, read or unread (owner decision
+// 2026-12-13). The cleanup sweep prunes by fetched_at; upsertItems refuses
+// items published longer ago than this so a slow feed cannot resurrect a
+// pruned post on its next fetch. cleanup_items_days in config overrides the
+// sweep side only.
+export const ITEM_RETENTION_DAYS = 7;
 export const TITLE_MAX_LENGTH = 120;
 export const DEFAULT_CHECK_INTERVAL_MINUTES = 30;
 
