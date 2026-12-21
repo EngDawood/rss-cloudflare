@@ -1,3 +1,10 @@
+## [1.10.1](https://github.com/EngDawood/rss-cloudflare/compare/v1.10.0...v1.10.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* decode double-encoded ampersands in feed media URLs ([829bba7](https://github.com/EngDawood/rss-cloudflare/commit/829bba7094e695c032c2befd8bbd9581615c17c1)), closes [#38](https://github.com/EngDawood/rss-cloudflare/issues/38) [#38](https://github.com/EngDawood/rss-cloudflare/issues/38)
+
 # [1.10.0](https://github.com/EngDawood/rss-cloudflare/compare/v1.9.0...v1.10.0) (2026-09-21)
 
 
