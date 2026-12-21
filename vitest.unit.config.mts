@@ -1,7 +1,8 @@
 import { defineConfig } from 'vitest/config';
-// Local-only config for pure unit specs that stub fetch and need no Workers
+// Local-only config for pure unit specs that stub their dependencies (fetch,
+// node:sqlite) and need no Workers
 // pool (the default workers pool requires a logged-in wrangler session for
 // its remote bindings). Not used by `pnpm test`.
 export default defineConfig({
-	test: { include: ['test/media-downloader.spec.ts'], environment: 'node' },
+	test: { include: ['test/media-downloader.spec.ts', 'test/migrations.spec.ts'], environment: 'node' },
 });
