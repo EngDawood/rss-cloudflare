@@ -44,7 +44,7 @@ A Cloudflare Worker that provides an RSS bridge for Instagram, a powerful Telegr
 - Migrations are in `./migrations/` and applied manually:
   - `npx wrangler d1 migrations apply rss-reader --local`
   - `npx wrangler d1 migrations apply rss-reader --remote`
-- There are **four** migrations (`0001_init.sql` through `0004_ai_model_prompt.sql`). Keep these in mind when debugging schema issues.
+- Migrations run `0001_init.sql` through `0016_hot_path_indexes.sql` (0006/0008 skipped, 0010 used twice). Keep these in mind when debugging schema issues.
 
 ### Secrets vs. Vars
 - `wrangler.jsonc` defines `vars` (non-sensitive, available at runtime):

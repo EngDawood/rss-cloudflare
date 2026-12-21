@@ -85,7 +85,7 @@ npx wrangler d1 migrations apply rss-reader --local
 npx wrangler d1 migrations apply rss-reader --remote
 ```
 
-There are four migrations (`0001_init.sql` through `0004_ai_model_prompt.sql`).
+Migrations run `0001_init.sql` through `0016_hot_path_indexes.sql` (numbers 0006/0008 are skipped and 0010 is used twice). After applying 0016, run `PRAGMA optimize;` against the D1 database.
 
 ### 4. Set Secrets
 
