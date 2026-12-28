@@ -5,7 +5,9 @@
 	"compatibility_date": "2026-02-10",
 	"workers_dev": true,
 	"compatibility_flags": [
-		"nodejs_compat"
+		"nodejs_compat",
+		// Lets fetch() reach RSSHub, on the same account, by its workers.dev URL.
+		"global_fetch_strictly_public"
 	],
 	"observability": {
 		"enabled": true,
@@ -62,7 +64,7 @@
 		"DEFAULT_AI_MODEL": "custom-nvidia-nvm/llama-3.1-nemotron-70b-instruct",
 		"CHAT_AI_MODEL": "google-ai-studio/gemini-2.0-flash",
 		"EMDASH_URL": "https://engdawood.com",
-		"RSSHUB_URL": "https://rsshub.engdawood.com",
+		"RSSHUB_URL": "https://rsshub.engdawood.workers.dev",
 		// Base URL of the download-media Worker whose API resolves all media
 		// downloads (POST /api/download + MCP get_media_info). Its API key is a
 		// secret — set with: npx wrangler secret put DOWNLOAD_MEDIA_API_KEY
@@ -80,17 +82,6 @@
 			"binding": "AGENT_WORKFLOW",
 			"class_name": "AgentWorkflow"
 		}
-	],
-	"routes": [
-		{
-			"pattern": "rss.feed.engdawood.com",
-			"custom_domain": true
-		},	
-		{
-			"pattern": "rss.engdawood.com",
-			"custom_domain": true
-		}
-
 	],
 	"assets": {
 		"directory": "./app/dist",
