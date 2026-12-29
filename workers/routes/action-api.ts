@@ -13,7 +13,7 @@ import {
 	getChats, getChatByName, upsertChat, removeChat, setDefaultChat,
 	insertNote, listNotes, searchNotes, deleteNote,
 	listPostLog, recall, updateItemSummary,
-	upsertFeedBySource, upsertChannel, addTelegramSubscription, removeTelegramSubscription, addMcpSubscription, removeMcpSubscription,
+	upsertFeedBySource, upsertChannel, addTelegramSubscription, removeTelegramSubscription, setTelegramSubscriptionEnabled, getChannelConfigFromD1, addMcpSubscription, removeMcpSubscription,
 	getChannels, getTelegramSubscriptions, getTelegramSubscriptionsByFeed, getMcpSubscriptions, getFoloFeeds,
 	listCategories, getFeedsInCategory, createCategory, deleteCategory, addFeedToCategory, removeFeedFromCategory,
 	createWorkflow, updateWorkflow, listWorkflows, getWorkflow, deleteWorkflow, setWorkflowFeeds,
@@ -25,6 +25,7 @@ import {
 	updateRssBundle, deleteRssBundle, addFeedToBundle, removeFeedFromBundle,
 } from '../db/d1';
 import { launchWorkflowRun } from '../workflows/trigger';
+import { planSubscriptionEnabledChange } from '../services/telegram-bot/helpers/subscription-toggle';
 import { resolveTarget, logAndSend } from '../services/post-service';
 import { requireApiAuth } from '../utils/auth';
 import { getChannelsList, getChannelConfig, getFailedPosts, clearFailedPosts } from '../services/telegram-bot/storage/kv-operations';
@@ -470,6 +471,42 @@ export async function handleActionApi(c: Context<HonoEnv>): Promise<Response> {
 				if (!channelId || !feedId) return c.json({ error: 'channelId and feedId are required' }, 400);
 				await removeTelegramSubscription(db, channelId, feedId);
 				return c.json({ data: { success: true } });
+			}
+			case 'list_telegram_subscriptions': {
+				// Per-channel subscription sources for the dashboard pause/resume
+				// toggle. Paused sources are included (enabled=false), not hidden.
+				const channels = await getChannels(db);
+				const data = await Promise.all(channels.map(async (ch) => {
+					const config = await getChannelConfigFromD1(db, ch.id);
+					return {
+						channelId: ch.id,
+						channelTitle: config?.channelTitle ?? ch.name,
+						sources: (config?.sources ?? []).map((src) => ({
+							feedId: src.id,
+							type: src.type,
+							value: src.value,
+							enabled: src.enabled,
+						})),
+					};
+				}));
+				return c.json({ data });
+			}
+			case 'set_subscription_enabled': {
+				// Dashboard pause/resume: flips the same D1 flag the bot's
+				// /pause and /resume flip (telegram_subscriptions.enabled).
+				const { channelId, feedId, enabled } = params;
+				if (!channelId || !feedId || typeof enabled !== 'boolean') {
+					return c.json({ error: 'channelId, feedId and boolean enabled are required' }, 400);
+				}
+				const subs = await getTelegramSubscriptions(db, channelId);
+				const plan = planSubscriptionEnabledChange(subs, feedId, enabled);
+				if (plan.kind === 'not-found') {
+					return c.json({ error: 'Subscription not found for this channel' }, 404);
+				}
+				if (plan.kind === 'change') {
+					await setTelegramSubscriptionEnabled(db, channelId, feedId, enabled);
+				}
+				return c.json({ data: { success: true, enabled, already: plan.kind === 'already' } });
 			}
 			case 'create_folo_webhook': {
 				const { id, name, token } = params;

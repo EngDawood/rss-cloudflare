@@ -17,7 +17,9 @@ export function registerInfoCommands(bot: Bot, env: Env, kv: KVNamespace): void 
 				'/sub @channel #tag — Subscribe to IG hashtag\n' +
 				'/sub @channel tiktok @user — Subscribe to TikTok user\n' +
 				'/sub @channel https://... — Subscribe to RSS feed\n' +
-				'/unsub @channel source — Unsubscribe\n\n' +
+				'/unsub @channel source — Unsubscribe\n' +
+				'/pause @channel source — Pause a subscription (keeps its settings)\n' +
+				'/resume @channel source — Resume a paused subscription\n\n' +
 				'<b>Management:</b>\n' +
 				'/channels — Manage your channels\n' +
 				'/add @channel — Register a new channel\n' +
@@ -58,6 +60,8 @@ export function registerInfoCommands(bot: Bot, env: Env, kv: KVNamespace): void 
 				'• <code>/sub @my_channel @natgeo</code>\n' +
 				'• <code>/sub @my_channel #nature</code>\n' +
 				'• <code>/unsub @my_channel @natgeo</code>\n' +
+				'• <code>/pause @my_channel @natgeo</code> — pause without losing its format settings\n' +
+				'• <code>/resume @my_channel @natgeo</code>\n' +
 				'• <code>/delay @my_channel 60</code> (check every hour)\n\n' +
 				'<b>Media Download:</b>\n' +
 				'Simply paste a link from TikTok, Instagram, X/Twitter, YouTube, Facebook, Threads, SoundCloud, Spotify, or Pinterest to download and receive the media file directly.\n\n' +

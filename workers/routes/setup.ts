@@ -9,6 +9,8 @@ export const BOT_COMMANDS = [
 	{ command: 'add', description: 'Register a channel, or /add me for this chat' },
 	{ command: 'sub', description: 'Subscribe to a source: /sub @channel @iguser' },
 	{ command: 'unsub', description: 'Unsubscribe from a source' },
+	{ command: 'pause', description: 'Pause a subscription, keeping its settings' },
+	{ command: 'resume', description: 'Resume a paused subscription' },
 	{ command: 'list', description: 'List all subscriptions' },
 	{ command: 'channels', description: 'List & manage channels' },
 	{ command: 'status', description: 'Status overview' },
