@@ -1,8 +1,15 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Plus, Trash, Robot } from '@phosphor-icons/react';
+import { Plus, Trash, Robot, Pause, Play } from '@phosphor-icons/react';
 import { useApp } from '../../context/AppContext';
 import { Modal } from '../common/Modal';
+
+type SubscriptionSource = {
+  feedId: string;
+  type: string;
+  value: string;
+  enabled: boolean;
+};
 
 type MergedTarget = {
   chatId: string;
@@ -26,6 +33,33 @@ export const TelegramTab: React.FC = () => {
 
   // Load chats on mount (channels are loaded by AppContext on init)
   useEffect(() => { loadChats(); }, []);
+
+  // Per-channel subscription sources for the pause/resume toggle (#79).
+  // Paused sources stay visible (muted), they are not hidden.
+  const [subscriptions, setSubscriptions] = useState<Record<string, SubscriptionSource[]>>({});
+  const loadSubscriptions = async () => {
+    const res = await callApi('list_telegram_subscriptions');
+    if (!res.error && Array.isArray(res.data)) {
+      const byChannel: Record<string, SubscriptionSource[]> = {};
+      for (const entry of res.data) byChannel[entry.channelId] = entry.sources || [];
+      setSubscriptions(byChannel);
+    }
+  };
+  useEffect(() => { loadSubscriptions(); }, []);
+
+  const handleToggleSubscription = async (channelId: string, source: SubscriptionSource) => {
+    const res = await callApi('set_subscription_enabled', {
+      channelId,
+      feedId: source.feedId,
+      enabled: !source.enabled,
+    });
+    if (res.error) {
+      showToast(res.error, 'error');
+    } else {
+      showToast(source.enabled ? 'Subscription paused.' : 'Subscription resumed.', 'success');
+      loadSubscriptions();
+    }
+  };
 
   // Modal State
   const [isAddChatOpen, setIsAddChatOpen] = useState(false);
@@ -184,6 +218,33 @@ export const TelegramTab: React.FC = () => {
                   <span className="text-[11px] text-text-muted/60">Bot name: {target.botName}</span>
                 )}
               </div>
+
+              {/* Subscription sources with pause/resume (same D1 flag as bot /pause) */}
+              {(subscriptions[target.chatId] || []).length > 0 && (
+                <div className="flex flex-col gap-1.5 mt-4">
+                  {(subscriptions[target.chatId] || []).map(source => (
+                    <div
+                      key={source.feedId}
+                      className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-bg-input border border-border-base ${source.enabled ? '' : 'opacity-50'}`}
+                    >
+                      <span className="text-xs font-mono text-text-base truncate" title={source.value}>
+                        {source.value}
+                        {!source.enabled && (
+                          <span className="ml-2 text-[10px] font-bold uppercase tracking-wider text-text-muted">Paused</span>
+                        )}
+                      </span>
+                      <button
+                        onClick={() => handleToggleSubscription(target.chatId, source)}
+                        title={source.enabled ? 'Pause subscription' : 'Resume subscription'}
+                        className="btn-press flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-lg border border-border-base bg-bg-base text-ink-soft hover:text-accent cursor-pointer flex-shrink-0"
+                      >
+                        {source.enabled ? <Pause size={11} /> : <Play size={11} />}
+                        {source.enabled ? 'Pause' : 'Resume'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               <div className="flex justify-between items-center mt-6 pt-4 border-t border-border-base">
                 {target.chatName ? (

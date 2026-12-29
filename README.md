@@ -138,6 +138,8 @@ pnpm test         # Run vitest
 - `/channels` — List all registered channels.
 - `/sub @channel <source>` — Subscribe a channel to a source (IG username, TikTok ID, or RSS URL).
 - `/unsub @channel <source>` — Unsubscribe from a source.
+- `/pause @channel <source>` — Pause a subscription without unsubscribing (per-source format settings are kept; `/list` marks it ⏸ paused).
+- `/resume @channel <source>` — Resume a paused subscription with its previous settings.
 - `/status` — Show current subscriptions and their status.
 - `/format` — Open the interactive formatting settings menu.
 - `/ai` — Configure AI summarization (toggle, set model, edit prompt, test).

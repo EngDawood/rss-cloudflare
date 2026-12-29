@@ -1,6 +1,7 @@
 import type { Bot, Context } from 'grammy';
 import type { ChannelSource, ChannelConfig } from '../../../types/telegram';
-import { getChannelsListD1, getChannelConfigFromD1, saveChannelConfigToD1, upsertChannel, insertPostLog, getGlobalCheckInterval } from '../../../db/d1';
+import { getChannelsListD1, getChannelConfigFromD1, saveChannelConfigToD1, upsertChannel, insertPostLog, getGlobalCheckInterval, setTelegramSubscriptionEnabled } from '../../../db/d1';
+import { planSubscriptionToggle } from '../helpers/subscription-toggle';
 import { resolveChannelArg } from '../helpers/channel-resolver';
 import { parseSourceRef, sourceTypeLabel, sourceTypeIcon, detectRSSBridgeSource } from '../helpers/source-parser';
 import { fetchAndSendLatest } from '../handlers/fetch-and-send';
@@ -34,9 +35,10 @@ export function registerSubscriptionCommands(bot: Bot, env: Env, kv: KVNamespace
 			foundAny = true;
 			text += `<b>${config.channelTitle}</b>:\n`;
 			for (const src of config.sources) {
-				const status = src.enabled ? '✅' : '❌';
+				const status = src.enabled ? '✅' : '⏸';
 				const icon = sourceTypeIcon(src.type);
-				text += `  ${status} ${icon} <code>${escapeHtmlBot(src.value)}</code>\n`;
+				const paused = src.enabled ? '' : ' (paused)';
+				text += `  ${status} ${icon} <code>${escapeHtmlBot(src.value)}</code>${paused}\n`;
 			}
 			text += '\n';
 		}
@@ -224,6 +226,59 @@ export function registerSubscriptionCommands(bot: Bot, env: Env, kv: KVNamespace
 		await saveChannelConfigToD1(db, resolved.id, config);
 		await ctx.reply(`✅ Removed <b>${escapeHtmlBot(sourceRef)}</b> from <b>${resolved.title}</b>.`, { parse_mode: 'HTML' });
 	});
+
+	// /pause @channel source  and  /resume @channel source — flip
+	// telegram_subscriptions.enabled without /unsub, so per-source format
+	// settings survive. Cron/queue only load enabled = 1 subscriptions.
+	for (const [command, enabled] of [['pause', false], ['resume', true]] as const) {
+		registerArgCommand(bot, command, async (ctx, argStr) => {
+			const args = argStr ? argStr.split(/\s+/) : [];
+			if (args.length === 0) {
+				await askForArg(ctx, kv, adminId, command, '', channelPrompt(`to ${command} a subscription in.`));
+				return;
+			}
+			if (args.length === 1) {
+				const ch = await resolveChannelArg(bot, db, args[0]);
+				if (!ch) { await ctx.reply(`Channel "${args[0]}" not found.`); return; }
+				await askForArg(ctx, kv, adminId, command, args[0],
+					`Send the source to ${command} in <b>${escapeHtmlBot(ch.title)}</b> (@username, #hashtag, or feed URL).` +
+					await channelSourcesHint(db, ch.id)
+				);
+				return;
+			}
+			const [channelRef, ...sourceRefParts] = args;
+			const sourceRef = sourceRefParts.join(' ');
+			const resolved = await resolveChannelArg(bot, db, channelRef);
+			if (!resolved) { await ctx.reply(`Channel "${channelRef}" not found.`); return; }
+
+			const config = await getChannelConfigFromD1(db, resolved.id);
+			if (!config) { await ctx.reply('Channel not registered.'); return; }
+
+			const parsed = parseSourceRef(sourceRef);
+			const plan = planSubscriptionToggle(config.sources, sourceRef, parsed?.value ?? null, enabled);
+			if (plan.kind === 'not-found') {
+				await ctx.reply(`Source "${sourceRef}" not found in <b>${resolved.title}</b>.`, { parse_mode: 'HTML' });
+				return;
+			}
+			if (plan.kind === 'already') {
+				await ctx.reply(
+					enabled
+						? `▶️ <b>${escapeHtmlBot(plan.source.value)}</b> is already active in <b>${resolved.title}</b>.`
+						: `⏸ <b>${escapeHtmlBot(plan.source.value)}</b> is already paused in <b>${resolved.title}</b>.`,
+					{ parse_mode: 'HTML' }
+				);
+				return;
+			}
+			// ChannelSource.id is the feed_id (dbTelegramSubToChannelSource).
+			await setTelegramSubscriptionEnabled(db, resolved.id, plan.source.id, enabled);
+			await ctx.reply(
+				enabled
+					? `▶️ Resumed <b>${escapeHtmlBot(plan.source.value)}</b> in <b>${resolved.title}</b> — posting continues with its previous format settings.`
+					: `⏸ Paused <b>${escapeHtmlBot(plan.source.value)}</b> in <b>${resolved.title}</b> — no new posts until /resume, format settings kept.`,
+				{ parse_mode: 'HTML' }
+			);
+		});
+	}
 
 	// /delay @channel <minutes>
 	registerArgCommand(bot, 'delay', async (ctx, argStr) => {
